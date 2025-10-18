@@ -1,0 +1,46 @@
+CREATE DATABASE demo_db;   -- run once
+GO
+USE demo_db;
+GO
+
+-- point to your Silver container
+CREATE EXTERNAL DATA SOURCE ADLS_SILVER1
+WITH (
+    LOCATION = 'abfss://silver@tgstorageaccountdl.dfs.core.windows.net/'
+);
+
+-- use Delta since Spark wrote Delta
+CREATE EXTERNAL FILE FORMAT delta_format
+WITH ( FORMAT_TYPE = DELTA );
+
+
+CREATE EXTERNAL TABLE ext_orders (
+  order_id     varchar(50),
+  user_id      varchar(50),
+  product      varchar(200),
+  category     varchar(200),
+  price        float,
+  quantity     int,
+  order_date   datetime2,
+  status       varchar(50),
+  ingested_at  datetime2,
+  order_ts     datetime2,
+  dt           varchar(50),
+  total_value  bigint
+)
+WITH (
+  LOCATION    = 'orders_delta/',
+  DATA_SOURCE = ADLS_SILVER,
+  FILE_FORMAT = delta_format
+);
+
+
+-- Average Order Value (AOV) by category (Delivered only)
+SELECT 
+  category,
+  CAST(AVG(CASE WHEN status='Delivered' THEN total_value END) AS decimal(10,2)) AS avg_order_value
+FROM ext_orders
+GROUP BY category
+ORDER BY avg_order_value DESC;
+
+
